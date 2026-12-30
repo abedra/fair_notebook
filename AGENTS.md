@@ -61,6 +61,14 @@ uv sync --locked
 uv run --locked jupyter lab --port 9999
 ```
 
+CI validates the saved example, executes it in a fresh kernel across supported
+Python versions, checks study creation, and builds and validates the Docker image.
+Run the same notebook check locally without rewriting the notebook:
+
+```bash
+uv run --locked python tests/validate_notebook.py
+```
+
 For changes to executable notebook cells or numerical dependencies, execute the
 entire notebook in a fresh kernel and save the actual generated outputs:
 

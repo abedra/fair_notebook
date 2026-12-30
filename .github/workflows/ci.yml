@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notebook:
+    name: Notebook (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
+          python-version: ${{ matrix.python-version }}
+          enable-cache: true
+
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Validate and execute the notebook
+        run: uv run --locked python tests/validate_notebook.py
+
+  study-script:
+    name: Study creation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test study creation
+        shell: bash
+        run: |
+          bash -n create_study.sh
+          study_dir=$(mktemp -d)
+          trap 'rm -rf -- "$study_dir"' EXIT
+          cp create_study.sh RiskStudy.ipynb "$study_dir/"
+
+          printf 'Example Study\n' | "$study_dir/create_study.sh"
+          cmp RiskStudy.ipynb "$study_dir/studies/Example_Study/RiskStudy.ipynb"
+
+          if printf 'Example Study\n' | "$study_dir/create_study.sh"; then
+            echo "Creating a duplicate study unexpectedly succeeded" >&2
+            exit 1
+          fi
+
+          cmp RiskStudy.ipynb "$study_dir/studies/Example_Study/RiskStudy.ipynb"
+
+  docker:
+    name: Docker build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build image
+        run: docker build -t fair-notebook .
+
+      - name: Validate and execute the notebook in Docker
+        run: |
+          docker run --rm \
+            --mount "type=bind,source=$PWD/tests/validate_notebook.py,target=/tmp/validate_notebook.py,readonly" \
+            fair-notebook uv run --locked python /tmp/validate_notebook.py
