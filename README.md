@@ -1,51 +1,61 @@
 # FAIR Notebook
 
-This project is an attempt to create a simple notebook that can be
-used to perform risk assessments using the
-[FAIR Framework](http://www.opengroup.org/subjectareas/security/risk).
+This project provides a simple notebook for performing risk assessments using
+the [FAIR Framework](https://www.fairinstitute.org/what-is-fair).
 
-# Setup
+## Setup
 
-You need to install R and some supporting packages. The following
-instructions for MacOS will make sure you have the necessary
-requirements. If you are working on another operating system and need
-help installing packages please file an issue. If you would like to
-contribute steps for another operating system please submit a pull
-request.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/), then
+run the following commands from the project directory:
 
-```
-$ brew tap homebrew/science
-$ brew install R
-$ brew install zmq
-$ sudo pip install jupyter
+```bash
+uv sync --locked
+uv run --locked jupyter lab --port 9999
 ```
 
-Next you will need to install some packages for R.
+Open `RiskStudy.ipynb` in JupyterLab. The notebook includes the rendered
+example using the original study's inputs. Select **Run > Run All Cells**
+to execute the analysis from start to finish.
 
-```
-$ Rscript setup.R
-```
+## Creating a New Study
 
-#### Creating a New Study
+Run the study creation script from the project directory and follow the prompt:
 
-To create a new study, run the `create_study.sh` script and follow the
-instructions. It will create a new study for you in the `studies`
-folder.
-
-#### Fill in the Notebook
-
-Launch jupyter from your study directory:
-
-```
-jupyter notebook --port 9999
+```bash
+./create_study.sh
 ```
 
-and open the notebook file `RiskStudy.ipynb`. Answer the questions in
-as much detail as possible and make sure to provide as much detail and
-rationale as possible. When you look back at these studies at a later
-date you will thank yourself for this. At each step, make sure to
-execute the cell so that the values are available for later
-calculation. The loss tolerance values should accurately reflect your
-organization, so make sure to review them prior to the start of your
-study to be certain. When your study is complete and you have your
-risk range, make sure to fill in any risk treatments that apply.
+This copies the template into a new directory under `studies/`. Open the
+copy in JupyterLab, replace the title, and fill in the assessment as described
+below.
+
+## Fill in the Notebook
+
+Define the assets, threat community, and controls. Provide as much detail
+and rationale as possible for the estimates, so that you can revisit the
+study at a later date. Review the loss tolerance values to ensure that they
+accurately reflect your organization.
+
+Run the cells in order after changing the inputs. The notebook uses beta-PERT
+sampling to estimate vulnerability from the fraction of samples where threat
+capability exceeds control strength. It multiplies vulnerability by annual
+threat event frequency to estimate loss event frequency, then multiplies that
+frequency by the probable and worst-case losses to estimate annualized losses.
+The final results qualify those losses against the loss tolerance thresholds.
+
+The example uses a fixed random seed for reproducibility. Its results will
+vary slightly from the original R notebook because Python uses a different
+random number generator. When your study is complete, document any applicable
+risk treatments.
+
+## Docker
+
+Alternatively, build and run the notebook using Docker:
+
+```bash
+docker build -t fair-notebook .
+docker run --rm -it -p 127.0.0.1:9999:9999 fair-notebook
+```
+
+Open the Jupyter URL printed in the container logs. To persist your studies,
+mount a local directory at `/work/studies` when running the container.
